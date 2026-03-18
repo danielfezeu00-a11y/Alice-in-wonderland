@@ -8,6 +8,8 @@ WORKDIR /app
 COPY requirements.txt .
 # Install the requirements with the requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
+# Run the dependancie needed to use nltk
+RUN python -m nltk.downloader punkt stopwords
 # Copy the rest of the project
 COPY . .
 
