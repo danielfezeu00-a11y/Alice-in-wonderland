@@ -10,6 +10,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 # Copy the rest of the project
 COPY . .
-
-#Define the default command (using python, bookworm.py)
+# Needs to be run only once for nltk
+RUN python -m nltk.downloader punkt_tab
+# Define the default command (using python, bookworm.py)
 ENTRYPOINT ["python", "bookworm.py"] 
