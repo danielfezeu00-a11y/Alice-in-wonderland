@@ -43,7 +43,7 @@ def clean(text):
 
     return tokens
 
-# ------------------------------------------------------------------------------
+# ==============================================================================
 # 1- Lexical diversity measurements
 
 if args.lexdiv:
@@ -52,12 +52,59 @@ if args.lexdiv:
         book = response.read().decode('utf-8') # decode to handle specials char
         clean_book = clean(book) # Used our function
 
-    tok = len(clean_book)
-    typ = len(set(clean_book)) # remove double
-    # hap = int
-    # ttr = float
-    # mwl = float
-    # mwf = float
-
-    print(typ)
 # ------------------------------------------------------------------------------
+# tok = total number of word tokens
+
+    tok = len(clean_book)
+
+# ------------------------------------------------------------------------------
+# typ = number of unique word tokens
+
+
+    typ = len(set(clean_book)) # remove double
+
+# ------------------------------------------------------------------------------
+# hap = number of word tokens occurring only once
+
+    freq = {}
+    for word in clean_book:
+        # Take {key, value=0 (by default)} and add 1
+        freq[word] = freq.get(word, 0) + 1
+    count = 0
+    for key, value in freq.items():
+        count +=1 if (value == 1) else 0
+    hap = count
+
+# ------------------------------------------------------------------------------
+# ttr = number of unique words tokens divided by number of word tokens
+
+    ttr = typ/tok
+
+# ------------------------------------------------------------------------------
+# mwl = mean number of characters per word token
+
+    mean_letters = []
+    for word in clean_book:
+        letters_in_word = 0
+        for letters in word:
+            letters_in_word += 1
+        mean_letters.append(letters_in_word)
+    
+    mwl = sum(mean_letters)/len(mean_letters)
+
+# ------------------------------------------------------------------------------
+# mwf = number of word token divided by number of unique word tokens
+
+    mwf = tok/typ
+
+# ------------------------------------------------------------------------------
+
+    print({
+        "tok" : tok,
+        "typ" : typ,
+        "hap" : hap,
+        "ttr" : ttr,
+        "mwl" : mwl,
+        "mwf" : mwf   
+    })
+# ==============================================================================
