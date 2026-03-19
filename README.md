@@ -13,7 +13,6 @@ Exemple:
 If this is your first time opening the project, you must **build the Docker image** and **run the container**:  
 ```bash
 docker build -t alicia .
-docker run alicia "command"
 ```
 If the book image has already been built, you only need to run:
 ```bash
