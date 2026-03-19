@@ -3,9 +3,14 @@ import urllib.request
 import nltk
 from nltk.tokenize import word_tokenize
 
+from nltk.corpus import stopwords
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.decomposition import NMF
+
 parser = argparse.ArgumentParser()
 
 parser.add_argument("--lexdiv", type=int)
+parser.add_argument("--topics", type=int)
 
 args = parser.parse_args()
 
@@ -107,4 +112,49 @@ if args.lexdiv:
         "mwl" : mwl,
         "mwf" : mwf   
     })
+# ==============================================================================
+# 2- Topic modeling
+ 
+if args.topics:
+# Here we build the URL that will retrieve the book using the ID provided by the user.
+    url = f"https://www.gutenberg.org/cache/epub/{args.topics}/pg{args.topics}.txt"
+    with urllib.request.urlopen(url) as response:
+        book = response.read().decode('utf-8') # retrieve the book and decode it as text
+        clean_book = clean(book) # clean the book
+# remove stop words and keep only important words
+    stop = set(stopwords.words("english"))
+    filtered = [w for w in clean_book if w not in stop]
+
+# ------------------------------------------------------------------------------
+
+# Divide the book into sections of about 1,000 words.
+    section_size = 1000
+    sections = [
+        " ".join(filtered[i:i + section_size])  # Reassemble the tokens into a single text string.
+        for i in range(0, len(filtered), section_size)
+        if len(filtered[i:i + section_size]) > 100 # Sections with fewer than 100 words are ignored.
+    ]
+
+# ------------------------------------------------------------------------------
+
+# Convert each section into a numerical vector
+    min_df = 1
+    max_df = max(2, len(sections))
+    vectorizer = TfidfVectorizer(max_features=5000, min_df=1)
+    tfidf_matrix = vectorizer.fit_transform(sections)
+
+    n_topics = max(2, min(len(sections), 8))
+    model = NMF(n_components=n_topics, random_state=42, max_iter=400)
+    model.fit(tfidf_matrix)
+
+# ------------------------------------------------------------------------------
+
+ # For each topic, retrieve the 10 most representative words.
+    feature_names = vectorizer.get_feature_names_out()
+    result = {}
+    for idx, component in enumerate(model.components_, start=1):
+        top_indices = component.argsort()[-10:][::-1]   # Sort in ascending order and take the last 10.
+        result[idx] = [feature_names[i] for i in top_indices]
+
+    print(result)
 # ==============================================================================
