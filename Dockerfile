@@ -14,5 +14,6 @@ RUN python -m nltk.downloader punkt stopwords
 COPY . .
 # Needs to be run only once for nltk
 RUN python -m nltk.downloader punkt_tab
+RUN python -m nltk.downloader stopwords
 # Define the default command (using python, bookworm.py)
 ENTRYPOINT ["python", "bookworm.py"] 
