@@ -12,16 +12,16 @@ Exemple:
 ## First time opening the project
 If this is your first time opening the project, you must **build the Docker image** and **run the container**:  
 ```bash
-docker build -t book .
-docker run alicIA "command"
+docker build -t alicia .
+docker run alicia "command"
 ```
 If the book image has already been built, you only need to run:
 ```bash
-docker run alicIA "command"
+docker run alicia "command"
 ```
 Exemple:
 ```bash
-docker run alicIA --lexdiv 1
+docker run alicia --lexdiv 1
 ```
 
 ## Organizing bookworm.py
