@@ -25,7 +25,7 @@ docker run alicia --lexdiv 1
 
 ## Organizing bookworm.py
 
-### 🔹 Beginning of an exercise
+### Beginning of an exercise
 To mark the start of an exercise:
 ```bash
 First line: separator 
@@ -36,14 +36,14 @@ Exemple :
 # ==============================================================================
 # 1- Lexical diversity measurements
 ```
-### 🔹End of an exercise
+### End of an exercise
 
 To mark the end of an exercise:
 ```bash
 # ==============================================================================
 ```
 
-### 🔹 Creating a session within an exercise
+### Creating a session within an exercise
 
 To separate different sections inside the same exercise:
 
