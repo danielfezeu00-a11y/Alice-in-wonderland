@@ -15,10 +15,9 @@ parser.add_argument("--topics", type=int)
 args = parser.parse_args()
 
 # ------------------------------------------------------------------------------
-# Cleaning the header, the footer, spaces, tabulations, punctuation,
-# Make the text in lower case
+# Cleaning the header, the footer, spaces, tabulations
 
-def clean(text):
+def clean_foot_head(text):
     start_header = "*** START OF THE PROJECT GUTENBERG EBOOK"
     end = "*** END OF THE PROJECT GUTENBERG EBOOK"
 
@@ -27,24 +26,24 @@ def clean(text):
 
     if start_header_position != -1 and end_position != -1: # return -1 if there is no start or end
         text = text[start_header_position+3:end_position]
+    else:
+        book_text = text
 
     start = "***"
     start_position = text.find(start)
     if start_position != -1:
         book_text = text[start_position+3:]
+    else:
+        book_text = text
 
     book_text = " ".join(book_text.split()) # remove all useless spaces
+    return book_text
 
-    list_symbols = []
-    symbols =   """
-                !"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~
-                """
-    for elements in symbols:
-        list_symbols.append(elements)
+# Make the text in lower case, punctuation
+def clean(text):
 
-    words_in_text = word_tokenize(book_text)
-
-    tokens = [word.lower() for word in words_in_text if word.isalpha()]
+    words_in_text = word_tokenize(text)
+    tokens = [word.lower() for word in words_in_text if word.isalpha()] # Lowercase if it is a letter
 
     return tokens
 
@@ -55,7 +54,8 @@ if args.lexdiv:
     url = f"https://www.gutenberg.org/cache/epub/{args.lexdiv}/pg{args.lexdiv}.txt"
     with urllib.request.urlopen(url) as response:
         book = response.read().decode('utf-8') # decode to handle specials char
-        clean_book = clean(book) # Used our function
+        without_head_foot = clean_foot_head(book) # Used our function
+        clean_book = clean(without_head_foot)
 
 # ------------------------------------------------------------------------------
 # tok = total number of word tokens
