@@ -18,4 +18,4 @@ RUN python -m spacy download en_core_web_lg
 COPY . .
 
 # Define the default command
-ENTRYPOINT ["python", "exercice3.py"]
+ENTRYPOINT ["python", "bookworm.py"]

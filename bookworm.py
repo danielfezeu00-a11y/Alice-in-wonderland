@@ -1,16 +1,22 @@
 import argparse
 import urllib.request
 import nltk
+import re
+import os
+import pickle
+import math
 from nltk.tokenize import word_tokenize
 
 from nltk.corpus import stopwords
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.decomposition import NMF
+from collections import Counter
 
 parser = argparse.ArgumentParser()
 
 parser.add_argument("--lexdiv", type=int)
 parser.add_argument("--topics", type=int)
+parser.add_argument("--summarize", type=int)
 
 args = parser.parse_args()
 
@@ -158,3 +164,100 @@ if args.topics:
 
     print(result)
 # ==============================================================================
+# 4- Book summarization
+
+if args.summarize:
+    cache_file = f"cache_summary_{args.summarize}.pkl"
+# Check if the summary is already cached 
+    if os.path.exists(cache_file):
+        with open(cache_file, "rb") as f: # Load the cached summary (read in binary mode)
+            summary = pickle.load(f)
+    else:
+# contruction of URL with ID provided by user
+        url = f"https://www.gutenberg.org/cache/epub/{args.summarize}/pg{args.summarize}.txt"
+        with urllib.request.urlopen(url) as response:
+            book = response.read().decode("utf-8")
+
+# use clean_foot_head to delete header/footer
+        book = clean_foot_head(book)
+
+# delete underscores and asterisks
+        book = re.sub(r'[_*]', '', book)
+# replace smart quotes with standard quotes
+        book = re.sub(r'\u201c', '"', book)
+        book = re.sub(r'\u201d', '"', book)
+
+# Split the text into phrases using punctuation as delimiters
+        raw_phrases = re.split(r'(?<=[.!?])"?\s+(?=[A-Z])', book)
+
+        phrases = []
+        for p in raw_phrases:
+            p = p.strip()  # delete spaces at the beginning and end 
+            p_clean = p.strip('"').strip("'").strip()  # delete quotes
+
+# ignore sentences with abreviations at end 
+            if re.search(r'\b(Mr|Mrs|Dr|St|vs|etc|Jr|Sr)\.$', p_clean):
+                continue
+# ignore sentences with too few characters
+            if len(p_clean) < 80 or len(p_clean) > 300:
+                continue
+# ignore sentences that does not start with capital letter 
+            if not p_clean[0].isupper():
+                continue
+# ignore sentences with too few words 
+            if len(p_clean.split()) < 5:
+                continue
+# ignore dialogs  or citations
+            if p.startswith('"') or p.startswith("'"):
+                continue
+            if p_clean.count('"') >= 1:
+                continue
+# ignore preamble words
+            gutenberg_words = ['gutenberg', 'ebook', 'hart', 'plain text', 'introduction', 'online']
+            if any(w in p_clean.lower() for w in gutenberg_words):
+                continue
+
+            phrases.append(p_clean) # keep cleaned sentences 
+
+# Stopwords manuels **word to ignore in the summarization process**
+        stop = {
+            "the","a","an","and","or","but","in","on","at","to","for",
+            "of","with","by","from","is","was","are","were","be","been",
+            "being","have","has","had","do","does","did","will","would",
+            "could","should","may","might","shall","i","me","my","we",
+            "our","you","your","he","she","it","its","they","them","their",
+            "this","that","these","those","not","no","so","as","if","then",
+            "than","too","very","just","about","up","out","into","her"
+        }
+
+# cut sentences into words and remove stop words and short words
+        def tokenize(phrase):
+            words = re.findall(r'[a-zA-Z]+', phrase.lower())  # every word in lower
+            return [w for w in words if w not in stop and len(w) > 2]
+
+        tokenized = [tokenize(p) for p in phrases]
+
+# TF measure importance of a word in sentence 
+        def tf(word, tokens):
+            return tokens.count(word) / len(tokens) if tokens else 0
+
+# IDF
+        N = len(tokenized) # total number of sentences in the book
+        df = Counter(mot for tokens in tokenized for mot in set(tokens)) # set(tokens) avoid counting the same word multiple times 
+        def idf(word):
+            return math.log(N / (df[word] + 1))
+
+# Score TF-IDF   TF*IDF 
+        def score_phrase(tokens):
+            if not tokens:
+                return 0
+            return sum(tf(mot, tokens) * idf(mot) for mot in set(tokens))
+
+        scores = [(score_phrase(tokenized[i]), i) for i in range(N)]
+        top5 = sorted(sorted(scores, reverse=True)[:5], key=lambda x: x[1])
+        summary = " ".join(phrases[i] for _, i in top5)
+
+        with open(cache_file, "wb") as f:
+            pickle.dump(summary, f)
+
+    print(summary)
