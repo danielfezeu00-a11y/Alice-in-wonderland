@@ -1,22 +1,24 @@
 import argparse
 import urllib.request
-import nltk
 import re
 import os
 import pickle
 import math
 from nltk.tokenize import word_tokenize
-
 from nltk.corpus import stopwords
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.decomposition import NMF
+from sklearn.metrics.pairwise import cosine_similarity
 from collections import Counter
+import spacy
 
 parser = argparse.ArgumentParser()
 
 parser.add_argument("--lexdiv", type=int)
 parser.add_argument("--topics", type=int)
+parser.add_argument("--entities", type=int)
 parser.add_argument("--summarize", type=int)
+parser.add_argument("--similar", type=int)
 
 args = parser.parse_args()
 
@@ -45,23 +47,108 @@ def clean_foot_head(text):
     book_text = " ".join(book_text.split()) # remove all useless spaces
     return book_text
 
-# Make the text in lower case, punctuation
+# ------------------------------------------------------------------------------
+
+# Make the text in lower case and remove char if not a letter
 def clean(text):
-
-    words_in_text = word_tokenize(text)
-    tokens = [word.lower() for word in words_in_text if word.isalpha()] # Lowercase if it is a letter
-
+    stop_words = set(stopwords.words('english'))
+    words = word_tokenize(text)
+    
+    # Nettoyage
+    tokens = [
+        word.lower() for word in words if word.isalpha() and word.lower() not in stop_words and len(word) > 2
+        # only keep word if is in words
+        # remove stopwords
+        # remove shorts words
+    ]
     return tokens
+
+
+# ------------------------------------------------------------------------------
+# fetch the book
+
+def fetch_book(book_id):
+    url = f"https://www.gutenberg.org/cache/epub/{book_id}/pg{book_id}.txt"
+    with urllib.request.urlopen(url) as response:
+        book = response.read().decode('utf-8')
+    return book
+
+# ------------------------------------------------------------------------------
+# dictonnary we have to compare to
+
+dictionnary_of_book = {
+    11 : "Alice's Adventures in Wonderland",
+    12 : "Through the Looking-Glass",
+    16 : "Peter Pan Children",
+    55 : "The Wonderful Wizard of Oz",
+    113 : "The Secret Garden",
+    120 : "Treasure Island",
+    236 : "The Jungle Book",
+    108 : "The Return of Sherlock Holmes",
+    834 : "The Memoirs of Sherlock Holmes",
+    863 : "The Mysterious Affair at Styles",
+    1661 : "The Adventures of Sherlock Holmes",
+    61262 : "Poirot Investigates",
+    69087 : "The murder of Roger Ackroyd",
+    70114 : "The Big Four",
+    35 : "The Time Machine",
+    36 : "The War of the Worlds",
+    84 : "Frankenstein; Or, The Modern Prometheus",
+    159 : "The island of Doctor Moreau",
+    164 : "Twenty Thousand Leagues under the Sea",
+    345 : "Dracula",
+    68283 : "The call of Cthulhu"
+}
+
+# -------------------------------------------------------------------
+# similar, recommendation for top 5 print like [title1, title2, ...]
+
+def recommendations(book_id, reference_books_ids):
+    # take the book from given id
+    target_text = fetch_book(book_id)
+    if not target_text:
+        return []
+
+    target_text = clean_foot_head(target_text)
+    target_text = " ".join(clean(target_text)) # TfidfVectorizer need phrase not token
+
+    # take all books from our dictionnary
+    ref_texts = []
+    valid_ref_ids = [] # if we ask with the same id as one of our list
+    for ref_id in reference_books_ids:
+        if book_id == ref_id:
+            continue
+        text = fetch_book(ref_id)
+        text = clean_foot_head(text)
+        text = " ".join(clean(text)) # TfidfVectorizer need phrase not token
+        ref_texts.append(text)
+        valid_ref_ids.append(ref_id)
+
+    # build the thing we have to analyse
+    have_to_analyse = [target_text] + ref_texts
+
+    # TfidfVectorizer
+    vectorizer = TfidfVectorizer()
+    tfidf_matrix = vectorizer.fit_transform(have_to_analyse) # fit and transform at the same time 
+
+    # Similarities
+    similarities = cosine_similarity(tfidf_matrix[0], tfidf_matrix[1:]).flatten() # allow to get vector and flatten allow to see it on 1D, not in matrice
+    top_5 = similarities.argsort()[::-1][:5]
+
+    # Return list
+    recommendations = []
+    for i in top_5:
+        ref_id = valid_ref_ids[i] # here we use the right list of id 
+        title = dictionnary_of_book.get(ref_id, "Invalid ID") # if id not in our list it will print f"..."
+        recommendations.append(title)
+    return recommendations
 
 # ==============================================================================
 # 1- Lexical diversity measurements
 
 if args.lexdiv:
-    url = f"https://www.gutenberg.org/cache/epub/{args.lexdiv}/pg{args.lexdiv}.txt"
-    with urllib.request.urlopen(url) as response:
-        book = response.read().decode('utf-8') # decode to handle specials char
-        without_head_foot = clean_foot_head(book) # Used our function
-        clean_book = clean(without_head_foot)
+    book = fetch_book(args.lexdiv)
+    clean_book = clean(clean_foot_head(book))
 
 # ------------------------------------------------------------------------------
 # tok = total number of word tokens
@@ -70,7 +157,6 @@ if args.lexdiv:
 
 # ------------------------------------------------------------------------------
 # typ = number of unique word tokens
-
 
     typ = len(set(clean_book)) # remove double
 
@@ -118,15 +204,16 @@ if args.lexdiv:
         "mwl" : mwl,
         "mwf" : mwf   
     })
+
+
 # ==============================================================================
 # 2- Topic modeling
  
 if args.topics:
 # Here we build the URL that will retrieve the book using the ID provided by the user.
-    url = f"https://www.gutenberg.org/cache/epub/{args.topics}/pg{args.topics}.txt"
-    with urllib.request.urlopen(url) as response:
-        book = response.read().decode('utf-8') # retrieve the book and decode it as text
-        clean_book = clean(book) # clean the book
+
+    book = fetch_book(args.topics) # retrieve the book and decode it as text
+    clean_book = clean(book) # clean the book
 # remove stop words and keep only important words
     stop = set(stopwords.words("english"))
     filtered = [w for w in clean_book if w not in stop]
@@ -163,6 +250,47 @@ if args.topics:
         result[idx] = [feature_names[i] for i in top_indices]
 
     print(result)
+
+# ==============================================================================
+# 3- Named Entities Recognition avec spaCy
+
+if args.entities:
+    book = fetch_book(args.entities)
+
+    clean_book = clean_foot_head(book)
+
+    nlp = spacy.load("en_core_web_lg") # 
+    nlp.max_length = 2_000_000  # limit, for nlp the max is arround 1M, then we stop it before to handle value errors
+
+    doc = nlp(clean_book)
+    # nlp allow to store differents things in doc,
+    # text, pos, ents, label_, sents, dep, head, lemma, is_alpha, is_stop, 
+    # to conclude: words, entities, phrases, grammar
+
+    characters = set() # remove instantely double
+    locations = set()
+
+    for ent in doc.ents: # take all entities
+        name = ent.text.strip() # remove space if it's provided
+        if len(name) < 2: # don't add if the word is less than 2 characters
+            continue
+        if ent.label_ == 'PERSON': # filter
+            characters.add(name)
+        elif ent.label_ in ('GPE', 'LOC', 'FAC'): #filters
+            # GPE = geo-political entity
+            # LOC = location
+            # FAC = facility
+            locations.add(name)
+
+    characters = list(characters)
+    locations = list(locations)
+
+    entities = {
+        "characters": characters,
+        "locations": locations
+    }
+    print(entities)
+
 # ==============================================================================
 # 4- Book summarization
 
@@ -174,9 +302,7 @@ if args.summarize:
             summary = pickle.load(f)
     else:
 # contruction of URL with ID provided by user
-        url = f"https://www.gutenberg.org/cache/epub/{args.summarize}/pg{args.summarize}.txt"
-        with urllib.request.urlopen(url) as response:
-            book = response.read().decode("utf-8")
+        book = fetch_book(args.summarize)
 
 # use clean_foot_head to delete header/footer
         book = clean_foot_head(book)
@@ -261,3 +387,15 @@ if args.summarize:
             pickle.dump(summary, f)
 
     print(summary)
+
+# ==============================================================================
+# 5 Books similarity
+
+if args.similar:
+    book_id = int(args.similar)
+    reference_books = list(dictionnary_of_book.keys())
+    recommend = recommendations(book_id, reference_books)
+
+    print(recommend)
+
+# ==============================================================================
