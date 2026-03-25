@@ -273,7 +273,7 @@ def get_lexdiv(book_id):
         # Take {key, value=0 (by default)} and add 1
         freq[word] = freq.get(word, 0) + 1
     count = 0
-    for key, value in freq.items():
+    for _, value in freq.items():
         count +=1 if (value == 1) else 0
     hap = count
 
@@ -288,7 +288,7 @@ def get_lexdiv(book_id):
     mean_letters = []
     for word in clean_book:
         letters_in_word = 0
-        for letters in word:
+        for _ in word:
             letters_in_word += 1
         mean_letters.append(letters_in_word)
     
