@@ -12,6 +12,8 @@ from sklearn.decomposition import NMF
 from sklearn.metrics.pairwise import cosine_similarity
 from collections import Counter
 import spacy
+import json
+import csv
 
 # ------------------------------------------------------------------------------
 # Make sur that arguments will be on the right form
@@ -170,7 +172,66 @@ def recommendations(book_id, reference_books_ids):
         title = dictionnary_of_book.get(ref_id, "Invalid ID") # if id not in our list it will print f"..."
         recommendations.append(title)
     return recommendations
+# -------------------------------------------------------------------
+CATALOG_URL = "https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv"
+CATALOG = {}
+# take the catalog
+def load_catalog():
+    global CATALOG
+    if CATALOG:
+        return CATALOG
 
+    with urllib.request.urlopen(CATALOG_URL) as response:
+        lines = response.read().decode("utf-8").splitlines()
+        reader = csv.DictReader(lines)
+
+        for row in reader:
+            text_id = row.get("Text#")
+            if text_id:
+                try:
+                    CATALOG[int(text_id)] = row
+                except ValueError:
+                    continue  # ignore invalid IDs that cannot be converted to int
+
+    return CATALOG
+# cleaning the authors
+def clean_author(author_raw):
+    if not author_raw:
+        return "Unknown"
+    # remove year and following info
+    author_clean = re.sub(r',\s*\d{4}.*', '', author_raw)
+    return author_clean.strip()
+# clean bookshelves
+def clean_bookshelves(bookshelves_raw):
+    if not bookshelves_raw:
+        return []
+    items = [re.sub(r'^Category:\s*', '', item.strip()) 
+             for item in bookshelves_raw.split(";") if item.strip()]
+    return items
+
+def get_info(book_id):
+    catalog = load_catalog()
+    row = catalog.get(book_id)
+
+    if row:
+        return {
+            "id": str(book_id),
+            "authors": clean_author(row.get("Authors", "Unknown")),
+            "bookshelves": clean_bookshelves(row.get("Bookshelves", ""))
+        }
+    book = fetch_book(book_id)
+
+    author_match = re.search(r'Author:\s*(.*)', book)
+    bookshelf_match = re.search(r'Bookshelves?:\s*(.*)', book)
+
+    author = clean_author(author_match.group(1)) if author_match else "Unknown"
+    bookshelf = clean_bookshelves(bookshelf_match.group(1)) if bookshelf_match else []
+
+    return {
+        "id": str(book_id),
+        "authors": author,
+        "bookshelves": bookshelf
+    }
 # ==============================================================================
 # 0- Environnement
 
@@ -181,14 +242,17 @@ parser.add_argument("--topics", type=good_form_int)
 parser.add_argument("--entities", type=good_form_int)
 parser.add_argument("--summarize", type=good_form_int)
 parser.add_argument("--similar", type=good_form_int)
+parser.add_argument("--info", type=good_form_int)
+parser.add_argument("--card", type=good_form_int)
 
 args = parser.parse_args()
+
 # ==============================================================================
 # 1- Lexical diversity measurements
 
-if args.lexdiv:
+def get_lexdiv(book_id):
 
-    book = fetch_book(args.lexdiv)
+    book = fetch_book(book_id)
     clean_book = clean_lexdiv(clean_foot_head(book))
 
 # ------------------------------------------------------------------------------
@@ -237,7 +301,7 @@ if args.lexdiv:
 
 # ------------------------------------------------------------------------------
 
-    print({
+    return({
         "tok" : tok,
         "typ" : typ,
         "hap" : hap,
@@ -246,14 +310,15 @@ if args.lexdiv:
         "mwf" : mwf   
     })
 
-
+if args.lexdiv:
+    print(get_lexdiv(args.lexdiv))
 # ==============================================================================
 # 2- Topic modeling
  
-if args.topics:
+def get_topics(book_id):
 # Here we build the URL that will retrieve the book using the ID provided by the user.
 
-    book = fetch_book(args.topics) # retrieve the book and decode it as text
+    book = fetch_book(book_id) # retrieve the book and decode it as text
     clean_book = clean(book) # clean the book
 # remove stop words and keep only important words
     stop = set(stopwords.words("english"))
@@ -290,14 +355,15 @@ if args.topics:
         top_indices = component.argsort()[-10:][::-1]   # Sort in ascending order and take the last 10.
         result[idx] = [feature_names[i] for i in top_indices]
 
-    print(result)
+    return result
 
+if args.topics:
+    print(get_topics(args.topics))
 # ==============================================================================
 # 3- Named Entities Recognition avec spaCy
 
-if args.entities:
-    book = fetch_book(args.entities)
-
+def get_entities(book_id):
+    book = fetch_book(book_id)
     clean_book = clean_foot_head(book)
 
     nlp = spacy.load("en_core_web_lg")
@@ -330,20 +396,22 @@ if args.entities:
         "characters": characters,
         "locations": locations
     }
-    print(entities)
+    return entities
 
+if args.entities:
+    print(get_entities(args.entities))
 # ==============================================================================
 # 4- Book summarization
 
-if args.summarize:
-    cache_file = f"cache_summary_{args.summarize}.pkl"
+def get_summary(book_id):
+    cache_file = f"cache_summary_{book_id}.pkl"
 # Check if the summary is already cached 
     if os.path.exists(cache_file):
         with open(cache_file, "rb") as f: # Load the cached summary (read in binary mode)
-            summary = pickle.load(f)
+            return pickle.load(f)
     else:
 # contruction of URL with ID provided by user
-        book = fetch_book(args.summarize)
+        book = fetch_book(book_id)
 
 # use clean_foot_head to delete header/footer
         book = clean_foot_head(book)
@@ -427,16 +495,35 @@ if args.summarize:
         with open(cache_file, "wb") as f:
             pickle.dump(summary, f)
 
-    print(summary)
+    return summary
 
+if args.summarize:
+    print(get_summary(args.summarize))
 # ==============================================================================
 # 5 Books similarity
 
-if args.similar:
-    book_id = int(args.similar)
+def get_similar(book_id):
+    book_id = int(book_id)
     reference_books = list(dictionnary_of_book.keys())
     recommend = recommendations(book_id, reference_books)
 
-    print(recommend)
+    return recommend
 
+if args.similar:
+    print(get_similar(args.similar))
+# ==============================================================================
+# 6- Book cards
+if args.info:
+    print(get_info(args.info))  
+    
+if args.card:
+    card = {
+        "info":     get_info(args.card),
+        "lexdiv":   get_lexdiv(args.card),
+        "topics":   get_topics(args.card),
+        "entities": get_entities(args.card),
+        "summary":  get_summary(args.card),
+        "similar":  get_similar(args.card)
+    }
+    print(json.dumps(card, indent=2))
 # ==============================================================================
