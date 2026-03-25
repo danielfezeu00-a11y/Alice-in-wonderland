@@ -1,5 +1,6 @@
 import argparse
 import urllib.request
+import urllib.error
 import re
 import os
 import pickle
@@ -12,20 +13,34 @@ from sklearn.metrics.pairwise import cosine_similarity
 from collections import Counter
 import spacy
 
-parser = argparse.ArgumentParser()
+# ------------------------------------------------------------------------------
+# Make sur that arguments will be on the right form
 
-parser.add_argument("--lexdiv", type=int)
-parser.add_argument("--topics", type=int)
-parser.add_argument("--entities", type=int)
-parser.add_argument("--summarize", type=int)
-parser.add_argument("--similar", type=int)
+def good_form_int(value):
+    
+    if '.' in value: # not a float
+        raise argparse.ArgumentTypeError(f"'{value}' is not a valid book ID (must be an integer)")
 
-args = parser.parse_args()
+    if any(letter.isalpha() for letter in value): # no letter in value
+        raise argparse.ArgumentTypeError(f"'{value}' is not a valid book ID (must not contain letters)")
+
+    try:
+        int_value = int(value)
+
+    except ValueError: # impossible to change it to int (normally it won't raise this error)
+        raise argparse.ArgumentTypeError(f"'{value}' is not a valid book ID")
+    
+    if int_value <= 0:
+        raise argparse.ArgumentTypeError(f"'{value}' is not a valid book ID (must be positive)")
+
+    return int_value
 
 # ------------------------------------------------------------------------------
 # Cleaning the header, the footer, spaces, tabulations
 
 def clean_foot_head(text):
+    if not text:
+        raise ValueError("This book is empty")
     start_header = "*** START OF THE PROJECT GUTENBERG EBOOK"
     end = "*** END OF THE PROJECT GUTENBERG EBOOK"
 
@@ -43,18 +58,25 @@ def clean_foot_head(text):
         book_text = text[start_position+3:]
     else:
         book_text = text
+    if not book_text:
+        raise ValueError("This book only have header/footer")
 
     book_text = " ".join(book_text.split()) # remove all useless spaces
     return book_text
 
 # ------------------------------------------------------------------------------
 
+def clean_lexdiv(text):
+    words = word_tokenize(text)
+    token_with_words_2_letters = [word.lower() for word in words if word.isalpha()]  # specific to lexdiv to keep all words
+    return token_with_words_2_letters
+
+# ------------------------------------------------------------------------------
 # Make the text in lower case and remove char if not a letter
 def clean(text):
     stop_words = set(stopwords.words('english'))
     words = word_tokenize(text)
     
-    # Nettoyage
     tokens = [
         word.lower() for word in words if word.isalpha() and word.lower() not in stop_words and len(word) > 2
         # only keep word if is in words
@@ -69,9 +91,15 @@ def clean(text):
 
 def fetch_book(book_id):
     url = f"https://www.gutenberg.org/cache/epub/{book_id}/pg{book_id}.txt"
-    with urllib.request.urlopen(url) as response:
-        book = response.read().decode('utf-8')
-    return book
+    try:
+        with urllib.request.urlopen(url) as response:
+            book = response.read().decode('utf-8')
+        if book.strip() == "":
+            raise ValueError(f"There is no book with ID: {book_id}")
+        return book
+    except urllib.error.HTTPError:
+        print(f"Book {book_id} not found")
+        exit(1) # exit the program 
 
 # ------------------------------------------------------------------------------
 # dictonnary we have to compare to
@@ -144,11 +172,24 @@ def recommendations(book_id, reference_books_ids):
     return recommendations
 
 # ==============================================================================
+# 0- Environnement
+
+parser = argparse.ArgumentParser()
+
+parser.add_argument("--lexdiv", type=good_form_int)
+parser.add_argument("--topics", type=good_form_int)
+parser.add_argument("--entities", type=good_form_int)
+parser.add_argument("--summarize", type=good_form_int)
+parser.add_argument("--similar", type=good_form_int)
+
+args = parser.parse_args()
+# ==============================================================================
 # 1- Lexical diversity measurements
 
 if args.lexdiv:
+
     book = fetch_book(args.lexdiv)
-    clean_book = clean(clean_foot_head(book))
+    clean_book = clean_lexdiv(clean_foot_head(book))
 
 # ------------------------------------------------------------------------------
 # tok = total number of word tokens
@@ -259,7 +300,7 @@ if args.entities:
 
     clean_book = clean_foot_head(book)
 
-    nlp = spacy.load("en_core_web_lg") # 
+    nlp = spacy.load("en_core_web_lg")
     nlp.max_length = 2_000_000  # limit, for nlp the max is arround 1M, then we stop it before to handle value errors
 
     doc = nlp(clean_book)
