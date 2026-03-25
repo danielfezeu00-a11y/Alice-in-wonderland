@@ -489,8 +489,8 @@ def get_summary(book_id):
             return sum(tf(mot, tokens) * idf(mot) for mot in set(tokens))
 
         scores = [(score_phrase(tokenized[i]), i) for i in range(N)]
-        top5 = sorted(sorted(scores, reverse=True)[:5], key=lambda x: x[1])
-        summary = " ".join(phrases[i] for _, i in top5)
+        top10 = sorted(sorted(scores, reverse=True)[:10], key=lambda x: x[1])
+        summary = " ".join(phrases[i] for _, i in top10)
 
         with open(cache_file, "wb") as f:
             pickle.dump(summary, f)
