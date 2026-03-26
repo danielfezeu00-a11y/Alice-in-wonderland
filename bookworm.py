@@ -1,19 +1,20 @@
-import argparse
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+from wordcloud import WordCloud, STOPWORDS
+from nltk.tokenize import word_tokenize
+from sklearn.decomposition import NMF
+from nltk.corpus import stopwords
+from collections import Counter
 import urllib.request
 import urllib.error
-import re
-import os
+import argparse
 import pickle
-import math
-from nltk.tokenize import word_tokenize
-from nltk.corpus import stopwords
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.decomposition import NMF
-from sklearn.metrics.pairwise import cosine_similarity
-from collections import Counter
 import spacy
+import math
 import json
 import csv
+import re
+import os
 
 # ------------------------------------------------------------------------------
 # Make sur that arguments will be on the right form
@@ -244,6 +245,7 @@ parser.add_argument("--summarize", type=good_form_int)
 parser.add_argument("--similar", type=good_form_int)
 parser.add_argument("--info", type=good_form_int)
 parser.add_argument("--card", type=good_form_int)
+parser.add_argument("--wordcloud", type=good_form_int)
 
 args = parser.parse_args()
 
@@ -566,6 +568,23 @@ def get_entities_streamlit(book_id, limit=100_000):
     return entities
 
 # ==============================================================================
+# BONUS
+
+def wordcloud(book_id):
+    text = " ".join(clean(clean_foot_head(fetch_book(book_id))))
+
+    stopwords_wordcloud = STOPWORDS
+
+    wc = WordCloud(
+        background_color='white',
+        stopwords=stopwords_wordcloud,
+        height=600,
+        width=400
+    )
+    wc.generate(text)
+    return wc
+
+# ==============================================================================
 # Differents calls:
 
 # ------------------------------------------------------------------------------
@@ -604,3 +623,17 @@ if args.card:
     print(card(args.card))
 
 # ==============================================================================
+# BONUS
+
+# ------------------------------------------------------------------------------
+# wordcloud:
+if args.wordcloud:
+    book_id = int(args.wordcloud)
+    wc = wordcloud(book_id)
+    output_dir = "wordclouds"
+    os.makedirs(output_dir, exist_ok=True)
+
+    wc.to_file(f"{output_dir}/ID_{book_id}.png")
+    print(f"Loaded, Find it here:\n{output_dir}/ID_{book_id}.png")
+
+# ------------------------------------------------------------------------------

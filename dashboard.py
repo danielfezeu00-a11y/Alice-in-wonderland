@@ -1,12 +1,12 @@
 import streamlit as st
-from bookworm import recommendations, get_lexdiv, get_entities_streamlit, get_info, dictionnary_of_book
+from bookworm import recommendations, get_lexdiv, get_entities_streamlit, get_info, wordcloud, dictionnary_of_book
 
 st.title("📖 Book NLP Explorer")
 
 # Choix de la fonctionnalité
 option = st.selectbox(
     "Choose a feature",
-    ["Lexical Diversity", "Entities", "Recommendations", "More Informations"]
+    ["Lexical Diversity", "Entities", "Recommendations", "More Informations", "Word Cloud"]
 )
 
 book_id = st.text_input("Enter a book ID")
@@ -125,3 +125,13 @@ elif option == "More Informations":
                     st.write(f"- {b}")
         else:
             st.write("No bookshelves known")
+
+# ==============================================================================
+# WORDCLOUD
+
+elif option == "Word Cloud":
+    if st.button("Display word cloud"):
+        wc = wordcloud(book_id)
+        col1, col2, col3 = st.columns([1, 1, 1])
+        with col2:
+            st.image(wc.to_array())
