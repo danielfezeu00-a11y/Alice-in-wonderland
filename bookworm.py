@@ -310,8 +310,6 @@ def get_lexdiv(book_id):
         "mwf" : mwf   
     })
 
-if args.lexdiv:
-    print(get_lexdiv(args.lexdiv))
 # ==============================================================================
 # 2- Topic modeling
  
@@ -337,8 +335,6 @@ def get_topics(book_id):
 # ------------------------------------------------------------------------------
 
 # Convert each section into a numerical vector
-    min_df = 1
-    max_df = max(2, len(sections))
     vectorizer = TfidfVectorizer(max_features=5000, min_df=1)
     tfidf_matrix = vectorizer.fit_transform(sections)
 
@@ -357,19 +353,16 @@ def get_topics(book_id):
 
     return result
 
-if args.topics:
-    print(get_topics(args.topics))
 # ==============================================================================
 # 3- Named Entities Recognition avec spaCy
 
-def get_entities(book_id):
+def get_entities(book_id, limit=1_000_000):
     book = fetch_book(book_id)
     clean_book = clean_foot_head(book)
 
     nlp = spacy.load("en_core_web_lg")
-    nlp.max_length = 2_000_000  # limit, for nlp the max is arround 1M, then we stop it before to handle value errors
+    nlp.max_length = limit  # limit, for nlp the max is arround 1M, then we stop it before to handle value errors
 
-    doc = nlp(clean_book)
     # nlp allow to store differents things in doc,
     # text, pos, ents, label_, sents, dep, head, lemma, is_alpha, is_stop, 
     # to conclude: words, entities, phrases, grammar
@@ -377,17 +370,21 @@ def get_entities(book_id):
     characters = set() # remove instantely double
     locations = set()
 
-    for ent in doc.ents: # take all entities
-        name = ent.text.strip() # remove space if it's provided
-        if len(name) < 2: # don't add if the word is less than 2 characters
-            continue
-        if ent.label_ == 'PERSON': # filter
-            characters.add(name)
-        elif ent.label_ in ('GPE', 'LOC', 'FAC'): #filters
-            # GPE = geo-political entity
-            # LOC = location
-            # FAC = facility
-            locations.add(name)
+    for start in range(0, len(clean_book), limit):
+        chunk = clean_book[start:start + limit]
+        doc = nlp(chunk)
+
+        for ent in doc.ents: # take all entities
+            name = ent.text.strip() # remove space if it's provided
+            if len(name) < 2: # don't add if the word is less than 2 characters
+                continue
+            if ent.label_ == 'PERSON': # filter
+                characters.add(name)
+            elif ent.label_ in ('GPE', 'LOC', 'FAC'): #filters
+                # GPE = geo-political entity
+                # LOC = location
+                # FAC = facility
+                locations.add(name)
 
     characters = list(characters)
     locations = list(locations)
@@ -398,8 +395,6 @@ def get_entities(book_id):
     }
     return entities
 
-if args.entities:
-    print(get_entities(args.entities))
 # ==============================================================================
 # 4- Book summarization
 
@@ -497,8 +492,6 @@ def get_summary(book_id):
 
     return summary
 
-if args.summarize:
-    print(get_summary(args.summarize))
 # ==============================================================================
 # 5 Books similarity
 
@@ -509,21 +502,102 @@ def get_similar(book_id):
 
     return recommend
 
-if args.similar:
-    print(get_similar(args.similar))
 # ==============================================================================
 # 6- Book cards
 if args.info:
     print(get_info(args.info))  
-    
-if args.card:
+
+def card(book_id):
     card = {
-        "info":     get_info(args.card),
-        "lexdiv":   get_lexdiv(args.card),
-        "topics":   get_topics(args.card),
-        "entities": get_entities(args.card),
-        "summary":  get_summary(args.card),
-        "similar":  get_similar(args.card)
+        "info":     get_info(book_id),
+        "lexdiv":   get_lexdiv(book_id),
+        "topics":   get_topics(book_id),
+        "entities": get_entities(book_id),
+        "summary":  get_summary(book_id),
+        "similar":  get_similar(book_id)
     }
-    print(json.dumps(card, indent=2))
+    return(json.dumps(card, indent=2))
+# ==============================================================================
+# Special Streamlit:
+
+def get_entities_streamlit(book_id, limit=100_000):
+    book = fetch_book(book_id)
+    clean_book = clean_foot_head(book)
+
+    nlp = spacy.load("en_core_web_lg")
+    nlp.max_length = limit  # limit, for nlp the max is arround 1M, then we stop it before to handle value errors
+
+    # nlp allow to store differents things in doc,
+    # text, pos, ents, label_, sents, dep, head, lemma, is_alpha, is_stop, 
+    # to conclude: words, entities, phrases, grammar
+
+    characters = set() # remove instantely double
+    locations = set()
+    condition = False
+
+    for start in range(0, len(clean_book), limit):
+        if condition:
+            break
+        chunk = clean_book[start:start + limit]
+        doc = nlp(chunk)
+
+        for ent in doc.ents: # take all entities
+            name = ent.text.strip() # remove space if it's provided
+            if len(name) < 2: # don't add if the word is less than 2 characters
+                continue
+            if ent.label_ == 'PERSON' and len(characters) < 20: # filter
+                characters.add(name)
+                print("added character")
+            if ent.label_ in ('GPE', 'LOC', 'FAC') and len(locations) < 20: #filters
+                # GPE = geo-political entity
+                # LOC = location
+                # FAC = facility
+                locations.add(name)
+                print("added location")
+            if len(characters) >= 20 and len(locations) >= 20:
+                condition = True
+                break
+
+    characters = list(characters)
+    locations = list(locations)
+
+    entities = {
+        "characters": characters,
+        "locations": locations
+    }
+    return entities
+
+# ==============================================================================
+# Differents calls:
+
+# ------------------------------------------------------------------------------
+# lexdiv:
+if args.lexdiv:
+    print(get_lexdiv(args.lexdiv))
+
+# ------------------------------------------------------------------------------
+# topic:
+if args.topics:
+    print(get_topics(args.topics))
+
+# ------------------------------------------------------------------------------
+# entities:
+if args.entities:
+    print(get_entities(args.entities))
+
+# ------------------------------------------------------------------------------
+# summarize:
+if args.summarize:
+    print(get_summary(args.summarize))
+
+# ------------------------------------------------------------------------------
+# similar:
+if args.similar:
+    print(get_similar(args.similar))
+
+# ------------------------------------------------------------------------------
+# card:
+if args.card:
+    print(card(args.card))
+
 # ==============================================================================
