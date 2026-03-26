@@ -1,12 +1,12 @@
 import streamlit as st
-from bookworm import recommendations, get_lexdiv, get_entities_streamlit, get_info, wordcloud, dictionnary_of_book
+from bookworm import recommendations, get_lexdiv, get_entities_streamlit, get_info, wordcloud, get_author_books, dictionnary_of_book
 
 st.title("📖 Book NLP Explorer")
 
 # Choix de la fonctionnalité
 option = st.selectbox(
     "Choose a feature",
-    ["Lexical Diversity", "Entities", "Recommendations", "More Informations", "Word Cloud"]
+    ["Lexical Diversity", "Entities", "Recommendations", "More Informations", "Word Cloud", "Search books from author name"]
 )
 
 book_id = st.text_input("Enter a book ID")
@@ -131,7 +131,25 @@ elif option == "More Informations":
 
 elif option == "Word Cloud":
     if st.button("Display word cloud"):
+        book_id = int(book_id)
         wc = wordcloud(book_id)
         col1, col2, col3 = st.columns([1, 1, 1])
         with col2:
             st.image(wc.to_array())
+
+
+# ==============================================================================
+# 20 BOOKS FROM SAME AUTHOR
+
+elif option == "Search books from author name":
+    if st.button("Get books:"):
+        author_name = book_id
+        author_name = str(author_name)
+        twenty_books = get_author_books(author_name)[:20]
+
+        if twenty_books:
+            with st.expander(f"{len(twenty_books)} books from {author_name}:"):
+                for b in twenty_books:
+                    st.write(f"- {b["title"]}")
+        else:
+            st.write(f"No books found for {author_name}")
