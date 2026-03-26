@@ -605,6 +605,7 @@ if args.card:
     print(card(args.card))
 
 # ==============================================================================
+# BONUS
 # retrieve information and download all books [co-]written by a given author
 
 def load_catalog():
@@ -697,3 +698,4 @@ if args.author:
     result = download_books_by_author(args.author)
     print(result)
 # ==============================================================================
+# 
