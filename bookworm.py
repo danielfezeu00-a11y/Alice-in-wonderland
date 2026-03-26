@@ -247,6 +247,7 @@ parser.add_argument("--info", type=good_form_int)
 parser.add_argument("--card", type=good_form_int)
 parser.add_argument("--wordcloud", type=good_form_int)
 parser.add_argument("--author", type=str)
+parser.add_argument("--subject", type=str)
 
 args = parser.parse_args()
 
@@ -729,4 +730,64 @@ if args.author:
     result = download_books_by_author(args.author)
     print(result)
 # ==============================================================================
-# 
+# retrieve information and download all books related to a given subject
+
+def get_books_by_subject(subject_name):
+    catalog = load_catalog()
+    results = []
+
+    for book_id, row in catalog.items():
+        subjects = row.get("Subjects", "").lower()
+
+        if subject_name.lower() in subjects:
+            results.append({
+                "id": book_id,
+                "title": row.get("Title", "Unknown")
+            })
+
+    return results
+
+
+def download_books_by_subject(subject_name):  # similar to download_books_by_author but with subject instead of author
+
+    books = get_books_by_subject(subject_name)
+    total = len(books)  # number of books found with the subject provided by the user
+
+    if total == 0:
+        print("No books found.")
+        return []
+
+    if total > 20:   # if there is more than 20 books, we download only the first 20, we can not download all because it can be too much and take too much time
+        books = books[:20]
+    else:
+        print(f"Found {total} books in '{subject_name}'. Downloading all")  # if there is less than 20 books, we download all
+
+    folder = f"./books/{subject_name.replace(' ', '_')}"   # create a folder with the subject name, replace spaces with underscores for folder name
+    os.makedirs(folder, exist_ok=True)
+
+    downloaded = []
+
+    for book in books:
+        try:
+            url = f"https://www.gutenberg.org/cache/epub/{book['id']}/pg{book['id']}.txt"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req) as response:  # some books have a user agent restriction, so we add a user agent to the request to avoid 403 error
+                text = response.read().decode("utf-8", errors="ignore") # decode the response as text, ignore errors to avoid problems with some characters in the book
+
+            safe_title = re.sub(r'[^\w\s-]', '', book["title"]).replace(" ", "_")  # remove special characters and replace spaces with underscores for filename
+
+            with open(f"{folder}/{safe_title}.txt", "w", encoding="utf-8") as f:
+                f.write(text)  # save the book in a txt file with the title as name in the folder with the subject name
+
+            downloaded.append(book)
+
+        except Exception as e:
+            continue
+
+    return downloaded
+
+
+if args.subject:
+    result = download_books_by_subject(args.subject)  # download books related to the subject provided by the user and print the result (list of dict with id and title of the downloaded books)
+    print(result)
+# ==============================================================================
