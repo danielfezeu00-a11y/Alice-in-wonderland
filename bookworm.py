@@ -493,7 +493,7 @@ def get_summary(book_id):
     return summary
 
 # ==============================================================================
-# 5 Books similarity
+# 5- Books similarity
 
 def get_similar(book_id):
     book_id = int(book_id)
@@ -503,9 +503,6 @@ def get_similar(book_id):
     return recommend
 
 # ==============================================================================
-# 6- Book cards
-if args.info:
-    print(get_info(args.info))  
 
 def card(book_id):
     card = {
@@ -517,6 +514,7 @@ def card(book_id):
         "similar":  get_similar(book_id)
     }
     return(json.dumps(card, indent=2))
+# 6- Book cards
 # ==============================================================================
 # Special Streamlit:
 
@@ -594,6 +592,11 @@ if args.summarize:
 # similar:
 if args.similar:
     print(get_similar(args.similar))
+
+# ------------------------------------------------------------------------------
+# info:
+if args.info:
+    print(get_info(args.info)) 
 
 # ------------------------------------------------------------------------------
 # card:
