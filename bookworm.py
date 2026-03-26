@@ -1,19 +1,19 @@
-import argparse
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+from nltk.tokenize import word_tokenize
+from sklearn.decomposition import NMF
+from nltk.corpus import stopwords
+from collections import Counter
 import urllib.request
 import urllib.error
-import re
-import os
+import argparse
 import pickle
-import math
-from nltk.tokenize import word_tokenize
-from nltk.corpus import stopwords
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.decomposition import NMF
-from sklearn.metrics.pairwise import cosine_similarity
-from collections import Counter
 import spacy
+import math
 import json
 import csv
+import re
+import os
 
 # ------------------------------------------------------------------------------
 # Make sur that arguments will be on the right form
