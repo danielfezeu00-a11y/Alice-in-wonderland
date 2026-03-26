@@ -246,6 +246,7 @@ parser.add_argument("--similar", type=good_form_int)
 parser.add_argument("--info", type=good_form_int)
 parser.add_argument("--card", type=good_form_int)
 parser.add_argument("--wordcloud", type=good_form_int)
+parser.add_argument("--author", type=str)
 
 args = parser.parse_args()
 
@@ -624,7 +625,6 @@ if args.card:
 
 # ==============================================================================
 # BONUS
-
 # ------------------------------------------------------------------------------
 # wordcloud:
 if args.wordcloud:
@@ -637,3 +637,96 @@ if args.wordcloud:
     print(f"Loaded, Find it here:\n{output_dir}/ID_{book_id}.png")
 
 # ------------------------------------------------------------------------------
+# retrieve information and download all books [co-]written by a given author
+
+def load_catalog():
+    global CATALOG
+
+    if CATALOG:
+        return CATALOG
+
+    with urllib.request.urlopen(CATALOG_URL) as response: # retrieve the catalog and decode it as text
+        data = response.read().decode("utf-8", errors="ignore") # ignore errors to avoid problems with some characters in the catalog
+
+    reader = csv.DictReader(data.splitlines())
+
+    for row in reader:
+        try:
+            book_id = int(row["Text#"])  # convert the ID to an integer, if it fails, we ignore this row
+            CATALOG[book_id] = row
+        except:
+            continue
+
+    return CATALOG
+
+# ------------------------------------------------------------
+# Matching author name with catalog name 
+
+def match_author(input_name, catalog_name):
+    input_words = set(input_name.lower().replace(",", "").split()) # remove commas and split into words, then put in set to avoid double and for faster search
+    catalog_words = set(catalog_name.lower().replace(",", "").split()) # same for catalog name
+    return input_words.issubset(catalog_words)
+
+# ------------------------------------------------------------
+# search for books by author name and return list of dict with id and title
+
+def get_author_books(author_name):
+    catalog = load_catalog()
+    results = []
+
+    for book_id, row in catalog.items():
+        authors = row.get("Authors", "")
+
+        if match_author(author_name, authors):
+            results.append({
+                "id": book_id,
+                "title": row.get("Title", "Unknown")
+            })
+
+    return results
+
+# ------------------------------------------------------------
+# download 20 books maximum 
+#  Downloads up to 20 books by a given author from Project Gutenberg. Each book is saved as a .txt file in the 'books/' folder
+def download_books_by_author(author_name):
+    books = get_author_books(author_name)
+
+    total = len(books)
+
+    if total == 0:
+        print("No books found.")
+        return []
+
+    if total > 20:
+        print(f"{author_name} has more than 20 books. Downloading first 20...")
+        books = books[:20]
+    else:
+        print(f"{author_name} has {total} books. Downloading all...")
+
+    os.makedirs("books", exist_ok=True)  # create the folder if it do not exist
+
+    downloaded = []
+
+    for book in books:
+        try:
+            url = f"https://www.gutenberg.org/cache/epub/{book['id']}/pg{book['id']}.txt"
+            with urllib.request.urlopen(url) as response:
+                text = response.read().decode("utf-8", errors="ignore")
+
+            safe_title = re.sub(r'[^\w\s-]', '', book["title"]).replace(" ", "_") # remove special characters and replace spaces with underscores for filename
+
+            with open(f"./books/{safe_title}.txt", "w", encoding="utf-8") as f:
+                f.write(text)  # save the book in a txt file with the title as name
+
+            downloaded.append(book)
+
+        except:
+            continue
+
+    return downloaded
+
+if args.author:
+    result = download_books_by_author(args.author)
+    print(result)
+# ==============================================================================
+# 
