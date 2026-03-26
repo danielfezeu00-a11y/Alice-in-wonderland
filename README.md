@@ -1,11 +1,12 @@
-# 📚 Alice Project – README
+# Alice Project – README
 
-## 📝 Commit Norm
+## Commit Norm
 Format:  
 ```bash
 "Type (file_name): what you did exactly"
-
+```
 Exemple:
+```bash
 "Delete (test.py): remove useless file"
 ```
 
@@ -49,4 +50,78 @@ To separate different sections inside the same exercise:
 
 ```bash
 # ------------------------------------------------------------------------------
+```
+Every error should be handled with functions. At the end, handle all possible calls.
+
+### Possible commands
+
+```bash
+docker run alicia --lexdiv "Book ID"
+docker run alicia --topics "Book ID"
+docker run alicia --entities "Book ID"
+docker run alicia --summarize "Book ID"
+docker run alicia --similar "Book ID"
+docker run alicia --info "Book ID"
+docker run alicia --card "Book ID"
+```
+Book ID must be a positive integer.
+
+## Features
+
+### 1- Lexical diversity measurements
+
+Measures of:
+- total number of word tokens
+- number of unique word tokens
+- number of word tokens occurring only once
+- number of unique words tokens divided by number of word tokens
+- mean number of characters per word token
+- number of word token divided by number of unique word tokens
+
+### 2- Topic modeling
+
+Find 10 most representative words per topic
+
+### 3- Named Entities recognition avec spaCy
+
+Get characters and locations
+
+### 4- Book summarization
+
+Get short resume
+
+### 5- Books similarity
+
+Get 5 similar books from a list of given books
+
+### 6.0- More informations
+
+Get:
+- ID of book
+- author
+- bookshelves
+
+### 6- Book cards
+
+Display using last features:
+- More informations
+- Lexical diversity
+- Topics
+- Entities recognition
+- Summarization
+- Books similarity
+
+### # Special Streamlit
+
+Special section only used by streamlit to make it run faster :
+- Return 20 characters maximum
+- Return 20 locations maximum
+
+### Calls
+
+Last sections used to call function <br>
+Exemple:
+```bash
+if args.lexdiv:
+    print(get_lexdiv(args.lexdiv))
 ```
