@@ -23,6 +23,13 @@ Exemple:
 ```bash
 docker run alicia --lexdiv 1
 ```
+## Project structure
+
+- `png/`            → Diagrams for each command
+- `bookworm.py`     → Main script (all features & CLI commands)
+- `Dockerfile`      → Build and run the project in a container
+- `README.md`       → Project documentation
+- `requirements.txt`→ Python dependencies (used for Docker build)
 
 ## Organizing bookworm.py
 
@@ -88,20 +95,20 @@ Get characters and locations
 
 ### 4- Book summarization
 
-Get short resume
+Get a short summary
 
 ### 5- Books similarity
 
 Get 5 similar books from a list of given books
 
-### 6.0- More informations
+### 6- More information
 
 Get:
 - ID of book
 - author
 - bookshelves
 
-### 6- Book cards
+### 7- Book cards
 
 Display using last features:
 - More informations
