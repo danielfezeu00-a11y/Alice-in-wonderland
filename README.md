@@ -25,11 +25,12 @@ docker run alicia --lexdiv 1
 ```
 ## Project structure
 
-- `png/`            → Diagrams for each command
-- `bookworm.py`     → Main script (all features & CLI commands)
-- `Dockerfile`      → Build and run the project in a container
-- `README.md`       → Project documentation
-- `requirements.txt`→ Python dependencies (used for Docker build)
+- `png/`            -> Diagrams for each command
+- `bookworm.py`     -> Main script (all features & CLI commands)
+- `Dockerfile`      -> Build and run the project in a container
+- `README.md`       -> Project documentation
+- `requirements.txt`-> Python dependencies (used for Docker build)
+- `dashboard.py`    -> Website
 
 ## Organizing bookworm.py
 
@@ -70,6 +71,8 @@ docker run alicia --summarize "Book ID"
 docker run alicia --similar "Book ID"
 docker run alicia --info "Book ID"
 docker run alicia --card "Book ID"
+docker run alicia --wordcloud "Book ID"
+docker run -p 8501:8501 alicia streamlit run dashboard.py
 ```
 Book ID must be a positive integer.
 
@@ -126,7 +129,7 @@ Special section only used by streamlit to make it run faster :
 
 ### Calls
 
-Last sections used to call function <br>
+Section used to call function <br>
 Exemple:
 ```bash
 if args.lexdiv:
